@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bucket Storage - Cloud Penyimpanan Dokumen Akademik</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Backdrop untuk tampilan HP -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- SIDEBAR KIRI: DAFTAR BUCKET -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">☁️</div>
+          <div>
+            <h1 class="brand-title">Bucket Storage</h1>
+            <p class="brand-subtitle">Cloud Dokumen Institusi</p>
+          </div>
+        </div>
+        <button id="btnCreateBucket" class="btn btn-primary btn-full" type="button">
+          + Buat bucket
+        </button>
+      </div>
+
+      <div class="sidebar-section-label">Daftar Bucket</div>
+      <nav id="bucketList" class="bucket-list" aria-label="Daftar Bucket">
+        <div class="sidebar-loading">Memuat bucket...</div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="storageSummary" class="storage-summary">
+          Total terpakai: 0 B di 0 bucket
+        </div>
+      </div>
+    </aside>
+
+    <!-- AREA UTAMA KANAN: ISI BUCKET -->
+    <main class="main-area">
+      <!-- Toolbar Atas -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btnToggleSidebar" class="btn-icon mobile-only" type="button" aria-label="Buka menu bucket">
+            ☰
+          </button>
+          <div class="breadcrumb-wrap">
+            <div id="activeBucketTitle" class="active-bucket-title">
+              Pilih atau buat bucket
+            </div>
+            <div id="activeBucketDesc" class="active-bucket-desc">
+              Silakan pilih bucket di sebelah kiri untuk mengelola folder dan file.
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="search-group">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input
+              id="searchInput"
+              type="text"
+              class="search-input"
+              placeholder="Cari nama..."
+              autocomplete="off"
+            />
+            <select id="searchScope" class="search-scope" aria-label="Cakupan pencarian">
+              <option value="all">Semua bucket</option>
+              <option value="current">Bucket ini</option>
+            </select>
+            <button id="btnClearSearch" class="btn-clear hidden" type="button" title="Hapus pencarian">✕</button>
+          </div>
+
+          <button id="btnNewFolder" class="btn btn-outline" type="button" disabled>
+            Folder baru
+          </button>
+          <button id="btnUploadFile" class="btn btn-primary" type="button" disabled>
+            Unggah file
+          </button>
+          <button id="btnDeleteBucket" class="btn btn-danger-soft" type="button" disabled>
+            Hapus bucket
+          </button>
+
+          <input
+            id="fileInput"
+            type="file"
+            multiple
+            accept=".pdf,.docx,.xlsx,.jpg,.jpeg"
+            hidden
+          />
+        </div>
+      </header>
+
+      <!-- Zona Konten Utama -->
+      <section class="workspace">
+        <!-- Area Drag and Drop -->
+        <div id="dropZone" class="drop-zone disabled">
+          <div id="dropZoneText" class="drop-zone-text">
+            Pilih bucket terlebih dahulu untuk mengunggah file (PDF, DOCX, XLSX, JPG)
+          </div>
+          <div class="drop-zone-sub">
+            Mendukung seret &amp; lepas (drag and drop) atau klik tombol <strong>Unggah file</strong>
+          </div>
+        </div>
+
+        <!-- Daftar Folder & File / Hasil Pencarian -->
+        <div id="contentArea" class="content-area">
+          <div class="empty-state">
+            Memuat data dari Supabase Cloud...
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Notifikasi Toast -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- MODAL: BUAT BUCKET BARU -->
+  <div id="modalCreateBucket" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Buat Bucket Baru</h2>
+        <button class="modal-close" data-close="modalCreateBucket" type="button">✕</button>
+      </div>
+      <form id="formCreateBucket" class="modal-body">
+        <div class="form-group">
+          <label for="inputBucketName">Nama Bucket</label>
+          <input
+            id="inputBucketName"
+            type="text"
+            required
+            placeholder="contoh: bucket-akademik"
+            pattern="[a-z0-9][a-z0-9\-_]{1,61}[a-z0-9]"
+          />
+          <small class="form-hint">Gunakan huruf kecil, angka, tanda hubung (-), atau garis bawah (_).</small>
+        </div>
+
+        <div class="preset-box">
+          <span class="preset-label">Pilihan cepat bucket wajib UAS:</span>
+          <div id="presetBucketChips" class="chip-group"></div>
+        </div>
+
+        <div class="form-group">
+          <label for="inputBucketDesc">Fungsi / Keterangan Bucket</label>
+          <input
+            id="inputBucketDesc"
+            type="text"
+            placeholder="contoh: Penyimpanan data mahasiswa"
+          />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalCreateBucket">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Bucket</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: BUAT FOLDER BARU -->
+  <div id="modalCreateFolder" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Buat Folder Baru</h2>
+        <button class="modal-close" data-close="modalCreateFolder" type="button">✕</button>
+      </div>
+      <form id="formCreateFolder" class="modal-body">
+        <div class="form-group">
+          <label for="inputFolderName">Nama Folder</label>
+          <input
+            id="inputFolderName"
+            type="text"
+            required
+            placeholder="contoh: Data_Mahasiswa"
+          />
+          <small class="form-hint">Hindari karakter garis miring (/) atau (\).</small>
+        </div>
+
+        <div id="presetFolderWrapper" class="preset-box hidden">
+          <span class="preset-label">Saran folder untuk bucket ini:</span>
+          <div id="presetFolderChips" class="chip-group"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalCreateFolder">Batal</button>
+          <button type="submit" class="btn btn-primary">Buat Folder</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: KONFIRMASI HAPUS -->
+  <div id="modalConfirm" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="confirmTitle">Konfirmasi Hapus</h2>
+        <button id="btnConfirmClose" class="modal-close" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" class="confirm-text"></p>
+        <div class="modal-footer">
+          <button id="btnConfirmCancel" type="button" class="btn btn-outline">Batal</button>
+          <button id="btnConfirmYes" type="button" class="btn btn-danger">Ya, Hapus</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PREVIEW FILE -->
+  <div id="modalPreview" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <h2 id="previewTitle">Pratinjau Dokumen</h2>
+        <button id="btnClosePreview" class="modal-close" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="previewBody" class="preview-body"></div>
+        <div class="modal-footer">
+          <button id="btnPreviewDownload" type="button" class="btn btn-primary">Unduh File</button>
+          <button id="btnPreviewCloseBottom" type="button" class="btn btn-outline">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Konfigurasi lokal (diabaikan otomatis jika pakai /api/config di Vercel) -->
+  <script src="config.js" onerror="void 0"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
